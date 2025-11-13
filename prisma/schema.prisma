@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. Перечисления (Enum) - фиксированные наборы значений
+enum TransactionType {
+  INCOME   // Доход
+  EXPENSE  // Расход
+}
+
+enum CategoryType {
+  FOOD          // Еда
+  TRANSPORT     // Транспорт
+  HOUSING       // Жилье
+  ENTERTAINMENT // Развлечения
+  HEALTH        // Здоровье
+  EDUCATION     // Образование
+  OTHER         // Другое
+}
+
+model User {
+  id            String      @id @default(uuid())
+  email         String      @unique
+  password      String
+  name          String?
+  image         String?     
+  currency      String      @default("RUB")
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  transactions  Transaction[]
+  budgets       Budget[]
+  goals         Goal[]
+  categories    Category[]
+  accounts      Account[]
+  sessions      Session[]
+}
+
+model Category {
+  id          String      @id @default(uuid())  // Уникальный ID категории
+  name        String                            // Название категории
+  type        TransactionType                   // Тип (доход/расход)
+  user        User        @relation(fields: [userId], references: [id])
+  userId      String                            // Связь с пользователем
+}
+
+model Transaction {
+  id          String      @id @default(uuid())  // Уникальный ID транзакции
+  amount      Decimal     @db.Decimal(10,2)     // Сумма (десятичное число)
+  type        TransactionType                   // Тип: доход/расход
+  category    CategoryType                      // Категория из enum
+  description String?                           // Описание (необязательное)
+  date        DateTime    @default(now())       // Дата транзакции
+  user        User        @relation(fields: [userId], references: [id])
+  userId      String                            // Связь с пользователем
+}
+
+model Budget {
+  id          String          @id @default(uuid())
+  category    CategoryType
+  limit       Decimal         @db.Decimal(10,2) 
+  spent       Decimal         @db.Decimal(10,2) @default(0) 
+  month       Int
+  year        Int
+  user        User            @relation(fields: [userId], references: [id])
+  userId      String
+
+  @@unique([userId, category, month, year])
+}
+
+enum GoalCategory {
+  TRAVEL
+  EDUCATION
+  CAR
+  HOUSE
+  EMERGENCY
+  OTHER
+}
+
+model Goal {
+  id            String          @id @default(uuid())
+  title         String
+  description   String?
+  targetAmount  Decimal         @db.Decimal(10,2)
+  currentAmount Decimal         @db.Decimal(10,2) @default(0)
+  deadline      DateTime
+  completed     Boolean         @default(false)
+  category      GoalCategory
+  autopopulate  Json?           // { type: 'monthly', amount: 5000 }
+  user          User            @relation(fields: [userId], references: [id])
+  userId        String
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+}
+
+// Модели для NextAuth
+model Account {
+  id                 String  @id @default(uuid())
+  userId             String
+  type               String
+  provider           String
+  providerAccountId  String
+  refresh_token      String?
+  access_token       String?
+  expires_at         Int?
+  token_type         String?
+  scope              String?
+  id_token           String?
+  session_state      String?
+  user               User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(uuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
